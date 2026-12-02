@@ -1,0 +1,7 @@
+.mvn/
+.git/
+.gitignore
+.idea/
+*.md
+Dockerfile
+.dockerignore
