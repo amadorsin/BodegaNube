@@ -1,4 +1,4 @@
-#BodegaNube - Arquitectura Cloud, Microservicios y Serverless
+# BodegaNube - Arquitectura Cloud, Microservicios y Serverless
 
 Sistema distribuido de gestión logística y control de bodegas basado en **4 microservicios Spring Boot**, contenedorizados con **Docker**, orquestados mediante **Docker Swarm sobre AWS EC2**, automatizados con un pipeline **CI/CD en GitHub Actions** y extendidos con una arquitectura **Serverless en AWS** (Amazon SQS, AWS Lambda, CloudWatch y Amazon API Gateway), persistiendo datos en **Oracle Cloud Autonomous Database (`BDJAVA`)**.
 
