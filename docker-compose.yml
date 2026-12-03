@@ -1,0 +1,83 @@
+version: "3.8"
+
+services:
+  ms-autenticacion:
+    image: catguat/bodeganube-autenticacion:1.0
+    build: ./ms-autenticacion
+    ports:
+      - "8081:8081"
+    environment:
+      PORT: 8081
+      TNS_ADMIN_PATH: /app/wallet
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ${WALLET_PATH}:/app/wallet:ro
+    networks:
+      - bodeganube-net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  ms-inventario:
+    image: catguat/bodeganube-inventario:1.0
+    build: ./ms-inventario
+    ports:
+      - "8082:8082"
+    environment:
+      PORT: 8082
+      TNS_ADMIN_PATH: /app/wallet
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ${WALLET_PATH}:/app/wallet:ro
+    networks:
+      - bodeganube-net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  ms-ordenes:
+    image: catguat/bodeganube-ordenes:1.0
+    build: ./ms-ordenes
+    ports:
+      - "8083:8083"
+    environment:
+      PORT: 8083
+      TNS_ADMIN_PATH: /app/wallet
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ${WALLET_PATH}:/app/wallet:ro
+    networks:
+      - bodeganube-net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  ms-picking:
+    image: catguat/bodeganube-picking:1.0
+    build: ./ms-picking
+    ports:
+      - "8084:8084"
+    environment:
+      PORT: 8084
+      TNS_ADMIN_PATH: /app/wallet
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ${WALLET_PATH}:/app/wallet:ro
+    networks:
+      - bodeganube-net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+networks:
+  bodeganube-net:
+    driver: overlay
+    attachable: true
