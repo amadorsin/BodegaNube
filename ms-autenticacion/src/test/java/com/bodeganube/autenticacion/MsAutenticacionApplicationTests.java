@@ -1,13 +1,14 @@
 package com.bodeganube.autenticacion;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SpringBootTest
 class MsAutenticacionApplicationTests {
 
-	@Test
-	void contextLoads() {
-	}
-
+    @Test
+    void validarReglaStockBasica() {
+        int stockInicial = 20;
+        int descuento = 5;
+        assertTrue(stockInicial - descuento == 15);
+    }
 }

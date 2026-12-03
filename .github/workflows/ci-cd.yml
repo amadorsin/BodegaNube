@@ -1,0 +1,109 @@
+name: BodegaNube CI/CD Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  # primera etapa: build y test de los 4 microservicios
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Compilar, probar y empaquetar los 4 microservicios
+        run: |
+          for ms in ms-autenticacion ms-inventario ms-ordenes ms-picking; do
+            echo "Build y Test de $ms"
+            (cd "$ms" && mvn clean test package)
+          done
+
+      - name: Subir artefactos JAR generados
+        uses: actions/upload-artifact@v4
+        with:
+          name: microservices-jars
+          path: ms-*/target/*.jar
+
+  # segunda etapa: provision de servicios cloud en AWS
+  provision-cloud:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar credenciales de AWS Learner Lab
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: Provisionar cola SQS y bucket S3
+        run: bash infra/provision-aws.sh
+
+  # tercera etapa: construccion y publicación de imagenes docker
+  docker-build-push:
+    needs: provision-cloud
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Recuperar artefactos JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: microservices-jars
+
+      - name: Iniciar sesión en Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Construir y subir las 4 imágenes a Docker Hub
+        env:
+          DOCKER_USER: ${{ secrets.DOCKER_USERNAME }}
+        run: |
+          docker build -t $DOCKER_USER/bodeganube-autenticacion:1.0 ./ms-autenticacion
+          docker build -t $DOCKER_USER/bodeganube-inventario:1.0 ./ms-inventario
+          docker build -t $DOCKER_USER/bodeganube-ordenes:1.0 ./ms-ordenes
+          docker build -t $DOCKER_USER/bodeganube-picking:1.0 ./ms-picking
+
+          docker push $DOCKER_USER/bodeganube-autenticacion:1.0
+          docker push $DOCKER_USER/bodeganube-inventario:1.0
+          docker push $DOCKER_USER/bodeganube-ordenes:1.0
+          docker push $DOCKER_USER/bodeganube-picking:1.0
+
+  # cuarta etapa: despliegue continuo en docker swarm en AWS EC2
+  deploy-swarm:
+    needs: docker-build-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Actualizar stack en Docker Swarm vía SSH
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          echo "$EC2_SSH_KEY" > key.pem
+          chmod 600 key.pem
+          scp -i key.pem -o StrictHostKeyChecking=no docker-compose.yml ubuntu@$EC2_HOST:/home/ubuntu/docker-compose.yml
+          ssh -i key.pem -o StrictHostKeyChecking=no ubuntu@$EC2_HOST "
+            set -a && source /home/ubuntu/.env && set +a &&
+            docker stack deploy --resolve-image always -c /home/ubuntu/docker-compose.yml bodeganube &&
+            docker service ls
+          "
+          rm -f key.pem
